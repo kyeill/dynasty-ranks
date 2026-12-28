@@ -704,6 +704,9 @@ python -c "import gzip,base64;print(base64.b64encode(gzip.compress(open('imports
 gh workflow run refresh.yml
 ```
 
+Then, for Master's hover box, `node tools/paid.js` in multi-dynasty-league and deploy its
+script (its README says how): Master is private, so it may show the list's own ranks.
+
 `import_list.py` keeps ranks and names only, and prints every rank it could not
 settle. The first post (2026-12-28) gave 150 of 150; its "Shadow" lines (Ohtani as
 hitter or pitcher alone) have no plain number and are skipped. Keep the post itself
