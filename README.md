@@ -527,7 +527,7 @@ Both halves are set against that delay:
   before **6am**. For builds on the minute, cron-job.org can call the workflow
   (`workflow_dispatch`), as it does for his other apps; then the crons are a backup.
 
-The league app (multi-dynasty-league) reads `output/` every hour.
+The league app reads `output/` every hour.
 
 The floor is a floor, not a window: the old "must be exactly 7am" gate threw
 away every late run and meant the schedule never fired at all. It exists only
@@ -706,7 +706,7 @@ python -c "import gzip,base64;print(base64.b64encode(gzip.compress(open('imports
 gh workflow run refresh.yml
 ```
 
-Then, for Master's hover box, `node tools/paid.js` in multi-dynasty-league and deploy its
+Then, for Master's hover box, `node tools/paid.js` in the league app and deploy its
 script (its README says how): Master is private, so it may show the list's own ranks.
 
 `import_list.py` keeps ranks and names only, and prints every rank it could not
@@ -1088,7 +1088,7 @@ league's own categories. `rankings.blend_played` does it, by the `played` block 
 the window in `config/nba.json`.
 
 - **Where the Yahoo ranks come from:** the Sheet's `NBA Stats` tab, filled about
-  9am by the league app's sync (`multi-dynasty-league/sync`), so the 2pm build is the
+  9am by the league app's sync, so the 2pm build is the
   first with the day's numbers. Yahoo's player list needs his sign-in; no build can read it.
 - **Few games:** the Yahoo ranks count in proportion to games up to `full_games`
   (15), and FantasyPros takes up the rest. That also phases them in each fall.

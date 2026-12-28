@@ -40,7 +40,7 @@ import argparse
 import subprocess
 import sys
 
-from common import OUTPUT_DIR, pick_seasonal_window, read_csv, to_num
+from common import OUTPUT_DIR, read_csv, to_num
 from rankings import PLAYED_COLS, load_config
 
 SPORTS = ("nba", "nfl", "mlb")
