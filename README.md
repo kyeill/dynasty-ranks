@@ -52,7 +52,8 @@ drift apart silently.
 | `common.py` | Fetch/cache, name keys + resolver, blending, Yahoo + FantasyPros readers |
 | `sources_<sport>.py` | Everything specific to one sport |
 | `config/<sport>.json` | URLs, weights, cache lifetimes, sanity floors |
-| `imports/<sport>/` | Manually-exported CSVs (nothing uses this now) |
+| `import_list.py` | Turns a pasted ranking post into `imports/<sport>/<source>.csv` |
+| `imports/<sport>/` | Lists taken from pasted posts: `mlb/ibw.csv`. Paid content, ignored by git while the repo is public |
 | `output/` | The boards |
 
 Each `sources_<sport>.py` provides three functions:
@@ -69,7 +70,7 @@ Adding a sport means writing one module and one config. Nothing else changes.
 
 | | NBA | NFL | MLB |
 |---|---|---|---|
-| Blended | Hashtag dynasty 0.67 / keeper 0.33 | FantasyPros dynasty SF 0.67 / FantasyCalc 0.33 | HarryKnowsBall 1.0 |
+| Blended | Hashtag dynasty 0.67 / keeper 0.33 | FantasyPros dynasty SF 0.67 / FantasyCalc 0.33 | Imaginary Brick Wall 0.67 / HarryKnowsBall 0.33 (HarryKnowsBall alone until the first list is imported) |
 | Names | Yahoo league 667 | Yahoo league 101 (offense) | Fantrax league (JSON API) |
 | Current | FantasyPros points-Yahoo | FantasyPros half-PPR (superflex Jan–Sep, one-QB Oct–Dec) | FantasyPros Roto |
 
@@ -674,9 +675,39 @@ another:
 - **`drop`** — only rank players present in every source.
 - **`renormalize`** — average whichever sources have him, rescaling the weights.
 
+**A source that ranks only the top of the pool** is marked `partial` in the
+config. A player it leaves out counts as last place + 1 in it *or* where the
+other sources have him, whichever is worse. Plain `penalty` with a top 150 at 67%
+would make everybody left out 151st, and put the player HarryKnowsBall has 800th
+ahead of the list's own 140th. The rule fits a list of any length, so there is
+nothing to switch when a full one replaces the top 150.
+
 `sources_matched` counts sources that *actually listed* the player — under
 `penalty` every source contributes a number, so it is deliberately not derived
 from the scoring inputs.
+
+## Kyle's main MLB list (Imaginary Brick Wall)
+
+His call, 2026-12-28: it carries 67% and HarryKnowsBall 33%, like the heavier and
+lighter source of the other sports. It is a monthly Patreon post, a paragraph on
+each player rather than a table, and Claude cannot open Patreon, so he pastes the
+whole post into a chat. A top 150 for now; he will say when the full list is out.
+
+```bash
+python import_list.py post.txt --date 2026-12-27            # look
+python import_list.py post.txt --date 2026-12-27 --write    # save imports/mlb/ibw.csv
+```
+
+It keeps ranks and names only, and prints every rank it could not settle. Save the
+pasted post outside the repo. A new list, longer or not, replaces the same file.
+
+- **No file, no source.** The board is then HarryKnowsBall alone, exactly as before.
+- **`stale_days: 45`** marks it stale in Source Status and on Master. It never fails
+  the build (`check_health.py`): only a new post can fix it.
+- **`ibw_rank` is the last column** (`column_last`), so nothing in the Sheet moves.
+- **Under 100 players** counts as a bad import, and the last good list is used.
+- The league app's `ranks_` in `Code.js` names its sources itself; add `ibw_rank`
+  there when the first list goes in.
 
 ## Value
 
@@ -1102,9 +1133,11 @@ One note: the repo lives inside a Drive-synced folder, which is fine for
 single-machine use, but don't edit it from two machines at once — Drive can
 sync `.git` mid-write.
 
-Every source is public now, so nothing under version control is paid content.
-If a future source needs manual exports under `imports/`, exclude them before
-pushing anywhere.
+Imaginary Brick Wall (`imports/`) is paid content, and so are the boards it is
+blended into: with HarryKnowsBall's rank beside the score, the list can be worked
+back out. `.gitignore` keeps `imports/` out while the repo is public. Once it is
+private, take those lines out, because Actions needs the file. **Never make the
+repo public again after that**: the lists stay in its history.
 
 ## When a page changes
 

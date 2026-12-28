@@ -95,9 +95,10 @@ def note_published(st: dict, cfg: dict, flag: bool = True) -> dict:
         return st
     st["note"] = (f"{st['note']}; " if st["note"] else "") + f"published {posted}"
     age = post_age_days(posted)
+    own = cfg.get("sources", {}).get(st["source"], {}).get("stale_days")
     if not flag or st["stale"] or age is None:
         return st
-    if age >= int(cfg.get("published_stale_days", 14)):
+    if age >= int(own or cfg.get("published_stale_days", 14)):
         st["stale"] = "YES"
         st["age_days"] = round(age, 1)
     return st
@@ -190,7 +191,8 @@ def run_sport(sport: str, args) -> int:
     weights = {n: cfg["sources"][n]["weight"] for n in frames}
     print(f"[blend] weights {weights}  policy={policy}")
 
-    board = blend(frames, weights, policy)
+    partial = [n for n in frames if cfg["sources"][n].get("partial")]
+    board = blend(frames, weights, policy, partial)
     if not board:
         print("\n!! nothing to rank after blending")
         return 1
@@ -288,16 +290,19 @@ def run_sport(sport: str, args) -> int:
                 r["prospect_rank"] = None
         print(f"[prospect] {n} players ranked at {'/'.join(pcfg['levels'])}")
 
+    # A source added after the Sheet was built goes at the end (`column_last`).
+    late = [n for n in frames if cfg["sources"][n].get("column_last")]
     cols = (["combined_rank", "player", "pos", "team"]
             + (["value"] if have_value else [])
             + ["blended_score"]
-            + [f"{n}_rank" for n in frames]
+            + [f"{n}_rank" for n in frames if n not in late]
             + ["current_rank"]
             + (["current_value"] if have_value else [])
             + list(extras) + ["sources_matched"]
             # Appended, not inserted: the Sheet's existing columns keep their
             # positions, so anything keyed to them still lines up.
-            + (["level", "prospect_rank"] if have_prospect else []))
+            + (["level", "prospect_rank"] if have_prospect else [])
+            + [f"{n}_rank" for n in late])
 
     out_path = OUTPUT_DIR / f"combined_rankings_{sport}.csv"
     write_csv(out_path, board, cols)

@@ -592,10 +592,18 @@ def index_by_key(rows: list[dict], aliases: dict, resolve=None) -> dict:
 # ----------------------------------------------------------------- blend ----
 
 
-def blend(frames: dict, weights: dict, policy: str) -> list[dict]:
+def blend(frames: dict, weights: dict, policy: str, partial=()) -> list[dict]:
     """Weighted blend of ranking sources. Lower is better.
 
     blended_score = sum(weight * rank) / sum(weight), sorted ascending.
+
+    `partial` names the sources that rank only the top of the pool. Being left
+    off a top 150 says "not in the first 150", not "151st": last place + 1
+    would put everybody it leaves out level with each other and, at 67%, hand
+    the player another source has 800th a better score than the 140th man on
+    the list. So under "penalty" he takes last place + 1 or where the other
+    sources have him, whichever is worse. The longer the list, the fewer this
+    touches, so a full list can replace a short one with nothing to switch.
     """
     all_keys = set()
     for f in frames.values():
@@ -614,6 +622,11 @@ def blend(frames: dict, weights: dict, policy: str) -> list[dict]:
             elif policy == "penalty":
                 ranks[name] = float(lasts[name]) + 1
                 used[name] = weights[name]
+        for name in partial:
+            if policy == "penalty" and name in ranks and name not in matched and matched:
+                w = sum(weights[n] for n in matched) or 1.0
+                ranks[name] = max(ranks[name],
+                                  sum(weights[n] * ranks[n] for n in matched) / w)
 
         if policy == "drop" and len(matched) < len(frames):
             continue

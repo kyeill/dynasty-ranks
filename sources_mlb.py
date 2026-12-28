@@ -1,6 +1,6 @@
 """
-MLB sources: HarryKnowsBall dynasty rankings, Fantrax names, FantasyPros Roto,
-plus two weekly PitcherList boards as reference columns.
+MLB sources: Imaginary Brick Wall (pasted in by hand, see import_list.py) and
+HarryKnowsBall dynasty rankings, Fantrax names, FantasyPros Roto, plus two weekly PitcherList boards as reference columns.
 
 Two things make baseball different:
 
@@ -19,9 +19,9 @@ from datetime import date, datetime
 
 from bs4 import BeautifulSoup
 
-from common import (OFF_SEASON, Fetcher, fantasypros, grid_to_rows,
-                    html_tables, is_player, pick_seasonal_url, sheet_grid,
-                    to_num)
+from common import (HERE, OFF_SEASON, PUBLISHED, Fetcher, fantasypros,
+                    grid_to_rows, html_tables, is_player, pick_seasonal_url,
+                    read_csv, sheet_grid, to_num)
 
 FANTRAX_API = "https://www.fantrax.com/fxpa/req?leagueId={league_id}"
 
@@ -260,7 +260,23 @@ def _pitcherlist(feed_url: str, fetch: Fetcher, label: str, pos: str | None = No
 
 
 def rank_sources(cfg: dict, fetch: Fetcher) -> dict:
-    return {"hkb": _harryknowsball(cfg["sources"]["hkb"], fetch)}
+    out = {"hkb": _harryknowsball(cfg["sources"]["hkb"], fetch)}
+    rows = _imported("ibw", cfg["sources"].get("ibw") or {})
+    return {**out, "ibw": rows} if rows else out
+
+
+def _imported(name: str, cfg: dict) -> list[dict]:
+    """A list import_list.py saved from a post Kyle pasted. [] until there is one,
+    and the board is then the other sources alone."""
+    path = HERE / (cfg.get("file") or "")
+    if not cfg.get("enabled", True) or not path.is_file():
+        print(f"[parse] {name}: no list imported -- left out of the blend")
+        return []
+    rows = read_csv(path)
+    if rows:
+        PUBLISHED[name] = rows[0].get("posted")
+    return [{"name": r["name"], "team": r.get("team"), "pos": r.get("pos"),
+             "rank": int(to_num(r["rank"]))} for r in rows if to_num(r.get("rank"))]
 
 
 def extra_status() -> dict:

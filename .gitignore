@@ -15,6 +15,10 @@ service_account*.json
 # history is permanent, so this must stay excluded from the first push onward.
 rosters/
 
+# A list taken from a paid post. Must not be committed while this repo is
+# public; delete these lines once it is private, because Actions needs the file.
+imports/
+
 # Outputs ARE published now -- Actions commits them so Apps Script can read
 # them from raw.githubusercontent.com. Only the dated duplicates stay out:
 # every run is already a commit, so git IS the history.

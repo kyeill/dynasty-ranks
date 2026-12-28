@@ -91,9 +91,19 @@ def filled(rows: list[dict], col: str) -> float:
 
 def check_staleness(sport: str, limit: int) -> list[str]:
     rows = read_csv(OUTPUT_DIR / f"_source_status_{sport}.csv")
+    try:
+        sources = load_config(sport).get("sources", {})
+    except (OSError, ValueError):
+        sources = {}
     problems = []
     for r in rows:
         if not str(r.get("stale") or "").strip():
+            continue
+        # A list Kyle pastes in by hand is as old as its last post, and no
+        # build can fix that. Source Status and Master already say so.
+        if sources.get(r["source"], {}).get("file"):
+            print(f"  {sport}: {r['source']} is {r.get('age_days')} days old -- "
+                  f"waiting for the next post, reporting, not failing")
             continue
         age = to_num(r.get("age_days"))
         if age is not None and age >= limit:
