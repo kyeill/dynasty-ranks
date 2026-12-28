@@ -151,7 +151,21 @@ def run_sport(sport: str, args) -> int:
     # the last good copy when it dies. Hashtag's keeper page went from 760 rows
     # to zero while returning HTTP 200, and took the whole NBA board with it.
     status = []
-    for name in list(parsed):
+    # A paid list (`private`): this repo is public, so neither the list nor
+    # anything it can be read straight back out of may be written to a file
+    # here. Only the order of the finished board shows it was used.
+    private = {n for n, c in cfg["sources"].items() if c.get("private")}
+    for name in private & {n for n, c in cfg["sources"].items() if c.get("enabled", True)}:
+        rows = parsed.get(name) or []
+        if len(rows) < int(floors.get(name, 1)):
+            parsed.pop(name, None)
+            print(f"[STALE] {name}: {len(rows)} players -- the board is made without it")
+            status.append({"source": name, "rows": len(rows), "stale": "YES",
+                           "age_days": "", "note": "no list, left out of the board"})
+        else:
+            status.append(note_published({"source": name, "rows": len(rows), "stale": "",
+                                          "age_days": "", "note": ""}, cfg))
+    for name in [n for n in parsed if n not in private]:
         sharp_drop_warning(parsed[name], sport, name)
         # A source that publishes no date gets watched by its own content
         # instead -- see guard_source's content_stale_days.
@@ -193,6 +207,13 @@ def run_sport(sport: str, args) -> int:
 
     partial = [n for n in frames if cfg["sources"][n].get("partial")]
     board = blend(frames, weights, policy, partial)
+    shown = [n for n in frames if n not in private]
+    if len(shown) < len(frames):
+        # The score and the count of sources would give the private ranks away.
+        for r in board:
+            r["blended_score"] = None
+            # Never 0: rosters.py takes that for somebody no source ranks.
+            r["sources_matched"] = max(1, sum(1 for n in shown if r[f"{n}_rank"] is not None))
     if not board:
         print("\n!! nothing to rank after blending")
         return 1
@@ -290,19 +311,16 @@ def run_sport(sport: str, args) -> int:
                 r["prospect_rank"] = None
         print(f"[prospect] {n} players ranked at {'/'.join(pcfg['levels'])}")
 
-    # A source added after the Sheet was built goes at the end (`column_last`).
-    late = [n for n in frames if cfg["sources"][n].get("column_last")]
     cols = (["combined_rank", "player", "pos", "team"]
             + (["value"] if have_value else [])
             + ["blended_score"]
-            + [f"{n}_rank" for n in frames if n not in late]
+            + [f"{n}_rank" for n in shown]
             + ["current_rank"]
             + (["current_value"] if have_value else [])
             + list(extras) + ["sources_matched"]
             # Appended, not inserted: the Sheet's existing columns keep their
             # positions, so anything keyed to them still lines up.
-            + (["level", "prospect_rank"] if have_prospect else [])
-            + [f"{n}_rank" for n in late])
+            + (["level", "prospect_rank"] if have_prospect else []))
 
     out_path = OUTPUT_DIR / f"combined_rankings_{sport}.csv"
     write_csv(out_path, board, cols)
@@ -353,11 +371,14 @@ def run_sport(sport: str, args) -> int:
     # difference that belongs in aliases-<sport>.csv. Carrying the source ranks
     # through matters -- whether a miss sat at #12 or #900 is the only thing
     # that says whether it is worth an alias.
-    rank_cols = [f"{n}_rank" for n in frames]
+    rank_cols = [f"{n}_rank" for n in shown]
     notes = []
     for r in ranked_unmatched:
         note = {"reason": "ranked, no name match (add to aliases)", "player": r["key"]}
         vals = [r.get(c) for c in rank_cols if r.get(c) is not None]
+        if not vals:
+            print("[names] a player on a private list has no name match")
+            continue
         note.update({c: r.get(c) for c in rank_cols})
         note["best_rank"] = min(vals) if vals else None
         notes.append(note)

@@ -13,7 +13,12 @@ Two things make baseball different:
 """
 from __future__ import annotations
 
+import base64
+import csv
+import gzip
+import io
 import json
+import os
 import re
 from datetime import date, datetime
 
@@ -266,13 +271,20 @@ def rank_sources(cfg: dict, fetch: Fetcher) -> dict:
 
 
 def _imported(name: str, cfg: dict) -> list[dict]:
-    """A list import_list.py saved from a post Kyle pasted. [] until there is one,
+    """A list import_list.py saved from a post Kyle handed over: the file on his
+    PC, the encrypted secret of the same content on Actions. [] without either,
     and the board is then the other sources alone."""
-    path = HERE / (cfg.get("file") or "")
-    if not cfg.get("enabled", True) or not path.is_file():
+    if not cfg.get("enabled", True):
+        return []
+    path, packed = HERE / (cfg.get("file") or ""), os.environ.get(cfg.get("env") or "")
+    if packed:
+        text = gzip.decompress(base64.b64decode(packed)).decode("utf-8-sig")
+        rows = list(csv.DictReader(io.StringIO(text)))
+    elif path.is_file():
+        rows = read_csv(path)
+    else:
         print(f"[parse] {name}: no list imported -- left out of the blend")
         return []
-    rows = read_csv(path)
     if rows:
         PUBLISHED[name] = rows[0].get("posted")
     return [{"name": r["name"], "team": r.get("team"), "pos": r.get("pos"),

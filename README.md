@@ -53,7 +53,7 @@ drift apart silently.
 | `sources_<sport>.py` | Everything specific to one sport |
 | `config/<sport>.json` | URLs, weights, cache lifetimes, sanity floors |
 | `import_list.py` | Turns a pasted ranking post into `imports/<sport>/<source>.csv` |
-| `imports/<sport>/` | Lists taken from pasted posts: `mlb/ibw.csv`. Paid content, ignored by git while the repo is public |
+| `imports/<sport>/` | Lists taken from pasted posts: `mlb/ibw.csv`. Paid content, ignored by git |
 | `output/` | The boards |
 
 Each `sources_<sport>.py` provides three functions:
@@ -70,7 +70,7 @@ Adding a sport means writing one module and one config. Nothing else changes.
 
 | | NBA | NFL | MLB |
 |---|---|---|---|
-| Blended | Hashtag dynasty 0.67 / keeper 0.33 | FantasyPros dynasty SF 0.67 / FantasyCalc 0.33 | Imaginary Brick Wall 0.67 / HarryKnowsBall 0.33 (HarryKnowsBall alone until the first list is imported) |
+| Blended | Hashtag dynasty 0.67 / keeper 0.33 | FantasyPros dynasty SF 0.67 / FantasyCalc 0.33 | Imaginary Brick Wall 0.67 / HarryKnowsBall 0.33 |
 | Names | Yahoo league 667 | Yahoo league 101 (offense) | Fantrax league (JSON API) |
 | Current | FantasyPros points-Yahoo | FantasyPros half-PPR (superflex Jan–Sep, one-QB Oct–Dec) | FantasyPros Roto |
 
@@ -695,26 +695,31 @@ over. Pasting 150 paragraphs is a chore he does not want every month: saving the
 page in Chrome (Ctrl+S) and saying so is enough, `.html` and `.mhtml` both read. A
 top 150 for now; he will say when the full list is out.
 
+**A new list, longer or not:**
+
 ```bash
-python import_list.py post.txt --date 2026-12-27            # look
-python import_list.py post.txt --date 2026-12-27 --write    # save imports/mlb/ibw.csv
+python import_list.py post.html --date 2026-12-27            # look
+python import_list.py post.html --date 2026-12-27 --write    # save imports/mlb/ibw.csv
+python -c "import gzip,base64;print(base64.b64encode(gzip.compress(open('imports/mlb/ibw.csv','rb').read())).decode(),end='')" | gh secret set IBW_LIST
+gh workflow run refresh.yml
 ```
 
-It keeps ranks and names only, and prints every rank it could not settle. The first
-real post (2026-12-28) gave 150 of 150; its "Shadow" lines (Ohtani as hitter or
-pitcher alone) have no plain number and are skipped. Keep the post itself outside
-the repo. A new list, longer or not, replaces the same file.
+`import_list.py` keeps ranks and names only, and prints every rank it could not
+settle. The first post (2026-12-28) gave 150 of 150; its "Shadow" lines (Ohtani as
+hitter or pitcher alone) have no plain number and are skipped. Keep the post itself
+outside the repo.
 
-- **The first list waits in `imports/mlb/ibw-waiting.csv`** (ignored by git) until the
-  repo is private. Then rename it to `ibw.csv` and commit it. Do not rename it
-  sooner: a local run would write its ranks into `output/`, which is public.
-- **No file, no source.** The board is then HarryKnowsBall alone, exactly as before.
-- **`stale_days: 45`** marks it stale in Source Status and on Master. It never fails
+- **The list is paid and this repo is public** (his call, 2026-12-28: live now, private
+  repo later or never). So it is never committed: `imports/` is ignored, and Actions
+  has it as the encrypted secret `IBW_LIST`. A source marked `private` in the config is
+  not banked in `lastgood/`, has no column, and blanks `blended_score`, from which its
+  ranks could be worked straight back out. The finished order is public, and next to
+  `hkb_rank` it still lets someone estimate roughly where the list has a player.
+- **No list, no source**: the board is then HarryKnowsBall alone. On Actions that means
+  the secret is gone, and the run goes red.
+- **`stale_days: 45`** marks it stale in Source Status and on Master. That never fails
   the build (`check_health.py`): only a new post can fix it.
-- **`ibw_rank` is the last column** (`column_last`), so nothing in the Sheet moves.
-- **Under 100 players** counts as a bad import, and the last good list is used.
-- The league app's `ranks_` in `Code.js` names its sources itself; add `ibw_rank`
-  there when the first list goes in.
+- **Under 100 players** counts as a bad import, and the list is left out.
 
 ## Value
 
@@ -1140,11 +1145,8 @@ One note: the repo lives inside a Drive-synced folder, which is fine for
 single-machine use, but don't edit it from two machines at once — Drive can
 sync `.git` mid-write.
 
-Imaginary Brick Wall (`imports/`) is paid content, and so are the boards it is
-blended into: with HarryKnowsBall's rank beside the score, the list can be worked
-back out. `.gitignore` keeps `imports/` out while the repo is public. Once it is
-private, take those lines out, because Actions needs the file. **Never make the
-repo public again after that**: the lists stay in its history.
+Imaginary Brick Wall is paid content and stays out of git, see "Kyle's main MLB
+list".
 
 ## When a page changes
 

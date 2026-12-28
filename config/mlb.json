@@ -6,9 +6,10 @@
     },
     "ibw": {
       "file": "imports/mlb/ibw.csv",
+      "env": "IBW_LIST",
+      "private": true,
       "weight": 0.67,
       "partial": true,
-      "column_last": true,
       "stale_days": 45,
       "note": "Imaginary Brick Wall, a monthly post behind a login that Kyle pastes in (import_list.py). A top 150 for now; a full list replaces the same file. No file = HKB alone."
     }

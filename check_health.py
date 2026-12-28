@@ -101,7 +101,12 @@ def check_staleness(sport: str, limit: int) -> list[str]:
             continue
         # A list Kyle pastes in by hand is as old as its last post, and no
         # build can fix that. Source Status and Master already say so.
+        # Having no list at all is another matter: that is a lost secret.
         if sources.get(r["source"], {}).get("file"):
+            if (to_num(r.get("rows")) or 0) == 0:
+                problems.append(f"{sport}: {r['source']} has no list. On Actions it "
+                                f"comes from a repo secret, see README.")
+                continue
             print(f"  {sport}: {r['source']} is {r.get('age_days')} days old -- "
                   f"waiting for the next post, reporting, not failing")
             continue
@@ -152,8 +157,10 @@ def _retired_columns(sport: str) -> set[str]:
         sources = load_config(sport).get("sources", {})
     except (OSError, ValueError):
         return set()
-    return {f"{name}_rank" for name, c in sources.items()
+    gone = {f"{name}_rank" for name, c in sources.items()
             if not c.get("enabled", True)}
+    # A private list blanks the score, which would give its ranks away.
+    return gone | ({"blended_score"} if any(c.get("private") for c in sources.values()) else set())
 
 
 def check_structure(sport: str) -> list[str]:
@@ -187,6 +194,8 @@ def check_structure(sport: str) -> list[str]:
                       f"is switched off in config -- expected, not a fault")
                 continue
             problems.append(f"{sport}: column {col!r} disappeared from the board")
+            continue
+        if col in retired:
             continue
         before, now = filled(prev, col), filled(live, col)
         if before >= WAS_POPULATED and now < NOW_EMPTY:

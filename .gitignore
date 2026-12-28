@@ -15,8 +15,8 @@ service_account*.json
 # history is permanent, so this must stay excluded from the first push onward.
 rosters/
 
-# A list taken from a paid post. Must not be committed while this repo is
-# public; delete these lines once it is private, because Actions needs the file.
+# A list taken from a paid post. Must never be committed: this repo is public.
+# Actions has it as an encrypted secret instead.
 imports/
 
 # Outputs ARE published now -- Actions commits them so Apps Script can read

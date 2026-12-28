@@ -120,6 +120,8 @@ jobs:
 
       - name: Refresh the boards
         id: boards
+        env:
+          IBW_LIST: ${{ secrets.IBW_LIST }}    # Kyle's paid MLB list, see README
         run: python rankings.py --sport all
 
       # One sport failing must not throw away the others. rankings.py already
