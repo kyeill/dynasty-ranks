@@ -169,7 +169,7 @@ J.P. Crawford,SEA,SS,0310z
 Kyle Hendricks,LAA,SP,02bwg
 Miguel Vargas,CHW,"1B,3B",04ru7
 Jackson Holliday,BAL,"2B,SS",05ybv
-Kris Bubic,KC,SP,04pmb
+Kris Bubic,KC,"SP,RP",04pmb
 Jacob Wilson,ATH,SS,0622t
 Luis Severino,ATH,SP,03ab0
 Alec Burleson,STL,"1B,OF",05jr0
@@ -659,7 +659,7 @@ Tyler O'Neill,BAL,OF,02yk4
 Luis Matos,SF,OF,04y11
 Seth Halvorsen,COL,RP,06fqx
 Sam Haggerty,TEX,OF,03qz9
-Luis Gil,NYY,SP,04s1h
+Luis Gil,NYY,"SP,RP",04s1h
 Shane Bieber,CLE/TOR,SP,041rf
 Kristian Campbell,BOS,"2B,OF",06f0q
 Cole Young,SEA,"2B,SS",05y7x
@@ -1430,7 +1430,7 @@ Jared Jones,PIT,SP,05h2u
 Gerrit Cole,NYY,SP,01spo
 Rhett Lowder,CIN,SP,061bo
 Travis Bazzana,CLE,2B,05zde
-Noah Schultz,CHW,SP,05uc7
+Noah Schultz,CHW,"SP,RP",05uc7
 Walker Jenkins,MIN,OF,05u3v
 JJ Wetherholt,STL,"2B,SS",06aw3
 Quinn Mathews,STL,SP,060gd
@@ -1545,7 +1545,7 @@ Aidan Smith,TB,OF,06dq9
 Braxton Garrett,MIA,SP,041e3
 Caleb Bonemer,CHW,"3B,SS",06hea
 Kash Mayfield,SD,SP,06lp4
-Brody Hopkins,TB,SP,06f1b
+Brody Hopkins,TB,"SP,RP",06f1b
 Yoniel Curet,TB,RP,05uec
 Vaughn Grissom,BOS,2B,0518n
 Shotaro Morii,ATH,"SS,P",06r8u
@@ -2100,7 +2100,7 @@ Royber Salinas,ATL,RP,05wy3
 Braden Shewmake,NYY,SS,04qri
 Shunpeita Yamashita,(N/A),SP,06bdc
 Calvin Ziegler,NYM,RP,05uny
-Joshua Kuroda-Grauer,ATH,"3B,SS",06nue
+Joshua Kuroda-Grauer,ATH,"2B,3B,SS",06nue
 Brendan McKay,TB,SP,04afi
 Malcom Nunez,PIT,"1B,3B",04rzr
 Gage Wood,PHI,SP,06ujt
