@@ -424,6 +424,59 @@ def append_rostered_to_board(sport: str, roster: list[dict], auth: dict,
     return len(extra)
 
 
+# HKB's codes where they differ from Fantrax's, which the board has always used.
+TEAM_CODES = {"AZ": "ARI", "CWS": "CHW"}
+
+
+def current_teams(sport: str) -> int:
+    """Put each MLB player's CURRENT club in the board's team column.
+
+    The naming authority is an arbitrary public Fantrax league whose season
+    ended in 2025, so its clubs stopped there: on 2026-12-28 Framber Valdez was
+    still an Astro and Pete Alonso still a Met. HKB has the current ones.
+    Matched by hkb_rank, then by name where many players share one rank. "FA" is
+    a free agent. Anyone HKB does not rank keeps the authority's club.
+
+    Runs LAST, on the finished file, and that is the point: everything before
+    it tells same-named players apart by the authority's own club (resolve,
+    _board_uids, the labels), so changing it any earlier would break that. For
+    the same reason run rankings.py before rosters.py, never rosters.py twice.
+    """
+    board_path = OUTPUT_DIR / f"combined_rankings_{sport}.csv"
+    source = LASTGOOD_DIR / f"{sport}_hkb.csv"
+    if sport != "mlb" or not board_path.exists():
+        return 0
+    if not source.exists():
+        print("[warn]   no HKB copy, so the MLB clubs are the authority's old ones")
+        return 0
+    by_rank: dict = {}
+    for r in read_csv(source):
+        by_rank.setdefault(str(r.get("rank") or ""), []).append(r)
+    names = {rank: Counter(normalize_name(r["name"]) for r in rows)
+             for rank, rows in by_rank.items()}
+    clubs = {(rank, normalize_name(r["name"])): r.get("team")
+             for rank, rows in by_rank.items() for r in rows}
+
+    board, changed = read_csv(board_path), 0
+    for r in board:
+        rank = str(r.get("hkb_rank") or "")
+        rows = by_rank.get(rank) if rank else None
+        if not rows:
+            continue
+        key = normalize_name(split_label(r["player"])[0])
+        team = (rows[0].get("team") if len(rows) == 1
+                else clubs.get((rank, key)) if names[rank][key] == 1 else None)
+        team = TEAM_CODES.get(team, team)
+        if team and team != r.get("team"):
+            r["team"] = team
+            changed += 1
+    if changed:
+        cols = list(board[0])
+        write_csv(board_path, board, cols)
+        snapshot(board, sport, "boards", cols)
+    return changed
+
+
 def newest_roster(sport: str) -> Path | None:
     folder = ROSTERS_DIR / sport
     if not folder.exists():
@@ -659,6 +712,9 @@ def run_sport(sport: str, args) -> int:
     if added:
         print(f"[board]  appended {added} rostered-but-unranked player(s) to the "
               f"bottom of combined_rankings_{sport}.csv (sources_matched=0)")
+    moved = current_teams(sport)
+    if moved:
+        print(f"[teams]  {moved} player(s) moved to their current club")
 
     # Written, not just printed -- otherwise the only record of a miss is
     # scrollback, and these are exactly the rows worth reviewing later.

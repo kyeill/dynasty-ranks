@@ -779,6 +779,14 @@ Fantrax's `scorerId` is stored but is **not** the cross-source key it looks
 like — no other source carries it. It tells same-named Fantrax players apart;
 the join itself still runs on name + team.
 
+**The `team` column shows the current club, not the authority's** (Kyle,
+2026-12-28). The Fantrax pool belongs to a league whose season ended in 2025, so
+its clubs stopped there. `current_teams` in `rosters.py` swaps in HKB's for MLB
+(`FA` for a free agent) as the very last step, because all the matching above
+relies on the authority's own clubs. So run `rankings.py` before `rosters.py`,
+never `rosters.py` twice. Labels such as `Max Muncy (LAD)` still use the
+authority's club.
+
 Normalization is only ever used for *matching*. Display names come from the
 authority verbatim, so `Dončić`, `Şengün` and `Niederhäuser` keep their
 diacritics. CSVs are UTF-8 with BOM so Excel doesn't mangle them.
