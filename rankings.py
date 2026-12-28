@@ -318,7 +318,11 @@ def run_sport(sport: str, args) -> int:
             # A column switched off for the season is not stale, it is closed.
             # Calling it stale would raise an alarm about a decision already
             # taken, every morning, until someone silenced the alarm itself.
-            off = posted == OFF_SEASON
+            # A preseason list is published once and stands until the weekly
+            # ones start, so its age is not a fault either.
+            early = datetime.now().month in (cfg.get("extra_ranks", {}).get(key, {})
+                                           .get("preseason_months", []))
+            off = posted == OFF_SEASON or (early and age is not None)
             status.append({
                 "source": key,
                 "rows": extra_rows.get(key, 0),

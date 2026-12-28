@@ -50,8 +50,23 @@
   "extra_ranks": {
     "sp_rank": {
       "feed": "https://pitcherlist.com/category/fantasy/starting-pitchers/the-list/feed/",
-      "note": "PitcherList 'The List' - weekly top-100 starting pitchers. Last table in the post.",
+      "note": "PitcherList 'The List' - weekly top-100 starting pitchers. Last table in the post. In preseason_months the newest full list since November 1: next season's Top 200, until the first weekly post replaces it.",
+      "pos": "SP",
+      "preseason_months": [
+        11,
+        12,
+        1,
+        2,
+        3,
+        4
+      ],
       "months": [
+        11,
+        12,
+        1,
+        2,
+        3,
+        4,
         5,
         6,
         7,

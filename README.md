@@ -429,7 +429,18 @@ first one that yields a ranking table, reporting the ones it skipped.
 Both columns now appear in `_source_status_<sport>.csv` with the post date and
 its age, so a weekly ranking that stops being weekly is visible in the Sheet.
 
-**`sp_rank` ends its season in August** (`months: [5,6,7,8]`). PitcherList
+**From November to April `sp_rank` is next season's draft list** (his ask,
+2026-12-28; `preseason_months`). PitcherList posts its Top 200 to the same feed
+(2026-11-02 for 2027), so the reader takes the newest full list since November
+1. The first weekly post is newer, so it takes over by itself when the season
+starts. Until a list is posted the column stays blank and reads `out of season`.
+Its age shows in the status file but is never called stale in those months: one
+post stands all winter, and the 14-day alarm would fire on it every morning.
+Ranks 101-200 sit in a second table (`Tier`, `Player`) with no team, so rows
+carry `pos` to settle shared names. A post with under 90 pitchers
+(`PRESEASON_MIN`) is one part of a ranking and is skipped.
+
+**`sp_rank` is blank in September and October.** PitcherList
 stopped publishing the weekly Top-100 SP after 2026-08-25 and pivoted to
 playoff content, so the column would otherwise carry an August ranking that
 still looked current. `rp_rank` ends in September for the same reason -- its last post was 2026-09-22, and the regular season it covers is over. An
@@ -1017,26 +1028,27 @@ new URL.
 ## Extra reference columns (`extra_ranks`)
 
 A sport module may expose `extra_ranks()`, returning lists that become columns
-but take **no part in the blended ordering**. MLB uses it for two weekly
-PitcherList boards:
+but take **no part in the blended ordering**. MLB uses it for two PitcherList
+boards:
 
 | Column | Source |
 |---|---|
-| `sp_rank` | "The List" — weekly top-100 starting pitchers |
+| `sp_rank` | "The List" — weekly top-100 starting pitchers, May–Aug; next season's Top 200, Nov–Apr |
 | `rp_rank` | Closers/Holds/SOLDs — the **SOLDs** board |
 
 They're pitcher-only, so blending them would treat every hitter as missing and
 penalise the whole batting half of the board. They ride along like
 `current_rank` instead.
 
-Each entry declares the months it applies to (**May–Oct**). From November the
-columns go null rather than carrying October's final post forward — a stale
+Each entry declares the months it applies to (`rp_rank` **May–Sep**, `sp_rank`
+all but Sep and Oct). Outside them a column goes null rather than carrying the
+season's final post forward — a stale
 ranking that still looks current is worse than a blank. Out-of-season runs skip
 the fetch entirely.
 
 **Finding the weekly post.** Each post lives at a brand-new URL, so rather than
-guess the slug the code reads the category's WordPress RSS feed and takes item
-one. Parse `<item>` blocks, not every `<link>` — the channel's own `<link>`
+guess the slug the code reads the category's WordPress RSS feed and takes the
+newest post that parses. Parse `<item>` blocks, not every `<link>` — the channel's own `<link>`
 comes first and is the category page.
 
 **Two traps in these posts:**

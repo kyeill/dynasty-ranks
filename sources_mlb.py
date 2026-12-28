@@ -15,7 +15,7 @@ from __future__ import annotations
 
 import json
 import re
-from datetime import date
+from datetime import date, datetime
 
 from bs4 import BeautifulSoup
 
@@ -33,6 +33,9 @@ PL_HEADERS = {"Rank", "Pitcher", "Team", "Badges", "Change"}
 # The first pitcher in each tier has a tier label welded onto the surname with
 # no separator: "Mason MillerT1", "Dylan LeeT1".
 _TIER_SUFFIX = re.compile(r"T\d+$")
+
+# Fewer pitchers than this is not a preseason ranking, only part of one.
+PRESEASON_MIN = 90
 
 
 def _fantrax(cfg: dict, fetch: Fetcher) -> list[dict]:
@@ -163,24 +166,60 @@ def _recent_posts(feed_url: str, fetch: Fetcher, limit: int = 5):
     return out
 
 
-def _pitcherlist(feed_url: str, fetch: Fetcher, label: str) -> list[dict]:
-    """This week's PitcherList ranking grid.
+def _season_start(today: date) -> date:
+    """The November 1 that opened this offseason. Older posts rank last season."""
+    return date(today.year if today.month >= 11 else today.year - 1, 11, 1)
+
+
+def _continued(grids: list, last: int) -> list[tuple]:
+    """(rank, name) for ranks below the main table, or [].
+
+    The offseason Top 200 puts 1-100 in the usual grid and 101-200 in a second
+    one headed Tier/Player: no team, and a "Tier 17" row between groups. It
+    only counts when it picks up exactly where the main table stopped.
+    """
+    for g in grids:
+        if [h.strip() for h in g[0][:2]] != ["Tier", "Player"]:
+            continue
+        found = [(int(to_num(r[0])), r[1].strip()) for r in g[1:]
+                 if len(r) > 1 and to_num(r[0]) is not None]
+        if found and found[0][0] == last + 1:
+            return found
+    return []
+
+
+def _pitcherlist(feed_url: str, fetch: Fetcher, label: str, pos: str | None = None,
+                 since: date | None = None) -> list[dict]:
+    """This week's PitcherList ranking grid, or the preseason one.
+
+    `since` is set in the offseason. Posts from before it are last season's and
+    are never used, and a table must be a full list (PRESEASON_MIN) so that an
+    article on the first few tiers cannot stand in for the whole ranking.
 
     Both post types end with the grid we want, but the reliever post is a trap:
     it contains THREE tables with identical headers -- closers (50), holds
     (100) and SOLDs (100) -- so matching on headers alone silently grabs the
     wrong list. Always take the LAST match, which is the SOLDs board.
     """
-    posts = _recent_posts(feed_url, fetch)
+    posts = _recent_posts(feed_url, fetch, limit=10 if since else 5)
     if not posts:
         print(f"[warn] {label}: no posts in feed {feed_url}")
+        _POST_DATES[label] = None
         return []
+    if since:
+        posts = [(u, d) for u, d in posts
+                 if d and datetime.strptime(d, "%a, %d %b %Y").date() >= since]
+        if not posts:
+            print(f"[skip] {label}: nothing posted since {since} -- column null")
+            _POST_DATES[label] = OFF_SEASON
+            return []
 
     skipped = []
     for post, posted in posts:
         slug = post.rstrip("/").split("/")[-1][:60]
         html = fetch(post, max_age_hours=24)
-        hits = [g for g in html_tables(html)
+        grids = [g for g in html_tables(html) if g]
+        hits = [g for g in grids
                 if PL_HEADERS <= {h.strip() for h in g[0]}]
         if not hits:
             skipped.append(f"{posted} ({slug})")
@@ -193,8 +232,11 @@ def _pitcherlist(feed_url: str, fetch: Fetcher, label: str) -> list[dict]:
                 continue
             name = _TIER_SUFFIX.sub("", str(r.get("Pitcher", "")).strip()).strip()
             rows.append({"name": name, "team": str(r.get("Team", "")).strip(),
-                         "rank": int(rank)})
-        if not rows:
+                         "pos": pos, "rank": int(rank)})
+        if rows:
+            rows += [{"name": n, "team": None, "pos": pos, "rank": r}
+                     for r, n in _continued(grids, rows[-1]["rank"])]
+        if not rows or (since and len(rows) < PRESEASON_MIN):
             skipped.append(f"{posted} ({slug})")
             continue
 
@@ -236,15 +278,20 @@ def extra_status() -> dict:
 def extra_ranks(cfg: dict, fetch: Fetcher) -> dict:
     """Reference columns, deliberately NOT part of the blended ordering.
 
-    These are weekly in-season lists covering pitchers only. Blending them
+    These are in-season lists, weekly, covering pitchers only. Blending them
     would treat every hitter as "missing" and penalise the entire batting half
     of the board. They ride along like current_rank instead.
 
-    Each entry declares the months it applies to (May-Oct). Outside those the
-    column is left null rather than carrying October's last post forward -- a
-    stale ranking that still looks current is worse than a blank.
+    Each entry declares the months it applies to. Outside those the column is
+    left null rather than carrying the season's last post forward -- a stale
+    ranking that still looks current is worse than a blank.
+
+    `preseason_months` (sp_rank, Nov-Apr) are for next season's draft list,
+    which lands in the same feed. The first weekly post is newer, so it takes
+    over by itself when the season starts.
     """
-    month = date.today().month
+    today = date.today()
+    month = today.month
     out = {}
     for key, feed in (cfg.get("extra_ranks") or {}).items():
         months = feed.get("months")
@@ -253,7 +300,9 @@ def extra_ranks(cfg: dict, fetch: Fetcher) -> dict:
             out[key] = []
             _POST_DATES[key] = OFF_SEASON
             continue
-        out[key] = _pitcherlist(feed["feed"], fetch, key)
+        early = month in feed.get("preseason_months", [])
+        out[key] = _pitcherlist(feed["feed"], fetch, key, feed.get("pos"),
+                                _season_start(today) if early else None)
     return out
 
 
