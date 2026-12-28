@@ -5,8 +5,9 @@ from __future__ import annotations
 
 import re
 
-from common import (Fetcher, fantasypros, grid_to_rows, html_tables, is_player,
-                    page_text, pick_seasonal_url, to_num, yahoo_player_list)
+from common import (PUBLISHED, Fetcher, fantasypros, grid_to_rows, html_tables,
+                    is_player, page_text, pick_seasonal_window, sheet_grid, to_num,
+                    yahoo_player_list)
 from roster_readers import absent_from_paste
 
 POS = r"(?:PG|SG|SF|PF|C)"
@@ -104,7 +105,42 @@ def name_authority(cfg: dict, fetch: Fetcher) -> list[dict]:
 
 
 def current_rank(cfg: dict, fetch: Fetcher) -> list[dict]:
-    return fantasypros(pick_seasonal_url(cfg["current"]), fetch, name="current")
+    """FantasyPros by categories, which is how his league scores (2026-12-28).
+
+    The points list stands in while the categories page is empty, as it was in
+    August 2026.
+    """
+    win = pick_seasonal_window(cfg["current"])
+    rows = fantasypros(win["url"], fetch, win.get("expect"), name="current")
+    if len(rows) < int(win.get("min_rows", 1)) and win.get("fallback_url"):
+        print(f"[warn] current: {len(rows)} players by categories -- using the points list")
+        rows = fantasypros(win["fallback_url"], fetch, name="current")
+    return rows
+
+
+def played_ranks(cfg: dict, fetch: Fetcher) -> list[dict]:
+    """Where each player's own play this season ranks on Yahoo, by the league's
+    categories: `average` a game, `overall` in all. The league app's daily sync
+    writes them to the Sheet; rankings.blend_played folds them into Current.
+    """
+    pcfg = pick_seasonal_window(cfg["current"]).get("played")
+    if not pcfg:
+        return []
+    grid = sheet_grid(cfg["rosters"]["sheet_id"], pcfg["tab"], fetch,
+                      expect={"Player", "Games", "Average", "Overall", "Read"})
+    rows = []
+    for r in grid_to_rows(grid) if grid else []:
+        games = to_num(r.get("Games"))
+        if not str(r.get("Player") or "").strip() or not games:
+            continue
+        rows.append({"name": r["Player"].strip(), "team": r.get("Team"),
+                     "pos": r.get("Pos"), "games": int(games),
+                     "average": to_num(r.get("Average")),
+                     "overall": to_num(r.get("Overall"))})
+        m = re.search(r"\d{4}-\d\d-\d\d", str(r.get("Read") or ""))
+        if m:
+            PUBLISHED["yahoo_stats"] = m[0]
+    return rows
 
 
 def inspect(cfg: dict, fetch: Fetcher) -> None:

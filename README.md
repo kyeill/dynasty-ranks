@@ -72,7 +72,7 @@ Adding a sport means writing one module and one config. Nothing else changes.
 |---|---|---|---|
 | Blended | Hashtag dynasty 0.67 / keeper 0.33 | FantasyPros dynasty SF 0.67 / FantasyCalc 0.33 | Imaginary Brick Wall 0.67 / HarryKnowsBall 0.33 |
 | Names | Yahoo league 667 | Yahoo league 101 (offense) | Fantrax league (JSON API) |
-| Current | FantasyPros points-Yahoo | FantasyPros half-PPR (superflex Jan–Sep, one-QB Oct–Dec) | FantasyPros Roto |
+| Current | FantasyPros categories (Roto) and, Nov–Apr, players' own ranks on Yahoo | FantasyPros half-PPR (superflex Jan–Sep, one-QB Oct–Dec) | FantasyPros Roto |
 
 The Yahoo and Fantrax leagues are **arbitrary public leagues**, used only as a
 source of canonical names and positions. No rosters, no ownership, and their
@@ -1055,8 +1055,8 @@ differs per sport. `config/<sport>.json` lists the windows explicitly:
 
 ```json
 "current": { "windows": [
-  { "months": [5,6,7,8,9,10],  "url": "...overall-points-yahoo.php" },
-  { "months": [11,12,1,2,3,4], "url": "...ros-overall-points-yahoo.php" }
+  { "months": [5,6,7,8,9,10],  "url": "...overall.php" },
+  { "months": [11,12,1,2,3,4], "url": "...ros-overall.php" }
 ]}
 ```
 
@@ -1066,13 +1066,45 @@ uncovered month warns and falls back to the first window.
 
 | Sport | Preseason | In season |
 |---|---|---|
-| NBA | May–Oct `overall-points-yahoo` | Nov–Apr `ros-overall-points-yahoo` |
+| NBA | May–Oct `overall` | Nov–Apr `ros-overall` |
 | NFL | Jan–Sep `half-point-ppr-superflex-cheatsheets` | Oct–Dec `ros-half-point-ppr-overall` |
 | MLB | Nov–Apr `overall` | May–Oct `ros-overall` |
 
 Expect a one-off "dropped sharply" warning at each changeover — rest-of-season
 lists are shorter than preseason ones. It settles after the first run on the
 new URL.
+
+NBA used the points-league lists until 2026-12-28, because `overall.php` was empty
+in August 2026. His league scores eight categories, so it now reads the Roto pages,
+and the points ones (`fallback_url`) stand in whenever a Roto page has fewer than
+`min_rows` players.
+
+## NBA Current also counts the season so far
+
+His call, 2026-12-28. From November to April `current_rank` is half FantasyPros, a
+quarter each player's rank on Yahoo by what he does a game (`average`), and a
+quarter his rank by what he has done in all (`overall`). Yahoo ranks by the
+league's own categories. `rankings.blend_played` does it, by the `played` block of
+the window in `config/nba.json`.
+
+- **Where the Yahoo ranks come from:** the Sheet's `NBA Stats` tab, filled about
+  9am by the league app's sync (`multi-dynasty-league/sync`), so the 2pm build is the
+  first with the day's numbers. Yahoo's player list needs his sign-in; no build can read it.
+- **Few games:** the Yahoo ranks count in proportion to games up to `full_games`
+  (15), and FantasyPros takes up the rest. That also phases them in each fall.
+- **Columns:** `fp_rank`, `average_rank` and `overall_rank`, at the end of the NBA
+  board, are the published ranks behind it. Master shows them on hover. Blank when
+  Current is FantasyPros alone.
+- **When the sync has not run:** a copy up to 14 days old is still used
+  (`max_age_days`), then FantasyPros alone. The status row `yahoo_stats` says how old
+  it is; `check_health` reports it and never fails, as his PC can be off for weeks.
+- **Why these weights:** on the lists of 2026-11-28, against his eight categories over
+  the next 30 days, 50/25/25 beat FantasyPros' points list alone (rank correlation
+  .71 to .67 a game, .52 to .46 in all). Half overall and no average did as well or better, but
+  buries a star back from injury, so average stays. One month of one sport, and not
+  tried against the Roto list: worth another look in April. `full_games` is judged.
+- **Not yet for MLB or NFL.** Raw NFL points would put quarterbacks too high, and
+  Fantrax's rank likes relievers, so those would have to be ranked by position.
 
 ## Extra reference columns (`extra_ranks`)
 

@@ -38,11 +38,16 @@ from common import (HERE, LASTGOOD_DIR, OFF_SEASON, OUTPUT_DIR, PUBLISHED,
                     Fetcher, blend,
                     build_resolver, expand_abbreviated, guard_source, index_by_key,
                     keep_vanished,
-                    load_aliases, prepare_authority, read_csv, save_fullnames,
+                    load_aliases, pick_seasonal_window, prepare_authority,
+                    read_csv, save_fullnames,
                     snapshot, to_num, value_scale, write_csv)
 
 CONFIG_DIR = HERE / "config"
 SPORTS = ("nba", "nfl", "mlb")
+
+# The lists behind a Current that counts the season so far (blend_played):
+# FantasyPros' own rank, then Yahoo's two. Blank when it is FantasyPros alone.
+PLAYED_COLS = ("fp_rank", "average_rank", "overall_rank")
 
 
 def load_config(sport: str) -> dict:
@@ -122,6 +127,36 @@ def sharp_drop_warning(rows: list[dict], sport: str, source: str) -> None:
               f"worth a look")
 
 
+def blend_played(cur: dict, played: dict, pcfg: dict) -> None:
+    """Fold what players have done this season into Current, in place.
+
+    FantasyPros says what to expect from here on; `average` and `overall` are
+    where a player's season so far ranks on Yahoo, a game and in all. His
+    weights (2026-12-28), which beat FantasyPros alone at the 30 days from
+    November 28, a game and in all. Each list is ranked again among FantasyPros'
+    players first, so a long list does not outweigh a short one.
+
+    The two Yahoo ranks count in proportion to games, up to `full_games`. So
+    someone who has hardly played stays where FantasyPros has him, and every
+    season starts on FantasyPros alone and moves over by itself.
+    """
+    w, full = pcfg["weights"], float(pcfg["full_games"])
+    place = lambda f: {k: i for i, k in enumerate(sorted(cur, key=f), 1)}
+    seen = lambda k, col: to_num((played.get(k) or {}).get(col))
+    fp = place(lambda k: to_num(cur[k]["current_rank"]))
+    ranks = {c: place(lambda k: (seen(k, c) or 1e6, fp[k])) for c in ("average", "overall")}
+    score = {}
+    for k in cur:
+        sure = min(1.0, (seen(k, "games") or 0) / full)
+        extra = {c: w[c] * sure for c in ranks}
+        score[k] = fp[k] * (1 - sum(extra.values())) + sum(ranks[c][k] * extra[c] for c in ranks)
+    for i, k in enumerate(sorted(cur, key=lambda k: (score[k], fp[k])), 1):
+        cur[k]["fp_rank"] = int(to_num(cur[k]["current_rank"]))
+        for c in ranks:
+            cur[k][f"{c}_rank"] = seen(k, c)
+        cur[k]["current_rank"] = i
+
+
 def run_sport(sport: str, args) -> int:
     cfg = load_config(sport)
     floors = cfg.get("sanity_floor", {})
@@ -184,6 +219,21 @@ def run_sport(sport: str, args) -> int:
                                int(floors.get("current", 10)))
     status.append(note_published(st, cfg, flag=False))
 
+    # What players have done this season, for the sports that count it. Without
+    # it, or with an old one, Current is FantasyPros alone.
+    has_played = any(w.get("played") for w in cfg.get("current", {}).get("windows", []))
+    pcfg = pick_seasonal_window(cfg["current"]).get("played") if has_played else None
+    played = []
+    if pcfg:
+        played, st = guard_source(mod.played_ranks(cfg, fetch), sport, "yahoo_stats",
+                                  int(floors.get("yahoo_stats", 1)))
+        st = note_published(st, cfg)
+        status.append(st)
+        age = post_age_days(PUBLISHED.get("yahoo_stats")) if not st["stale"] else to_num(st["age_days"])
+        if age is None or age >= pcfg.get("max_age_days", 14):
+            print(f"[STALE] yahoo_stats: too old to use -- current is FantasyPros alone")
+            played = []
+
     # A fallback only postpones the problem, so an empty source after all that
     # still aborts -- a half-built board is worse than none.
     for name, rows in list(parsed.items()) + [("authority", authority)]:
@@ -219,6 +269,11 @@ def run_sport(sport: str, args) -> int:
         return 1
 
     cur = index_by_key(current, aliases, resolve) if current else {}
+    if cur and played:
+        done = index_by_key(played, aliases, resolve)
+        blend_played(cur, done, pcfg)
+        print(f"[current] {sum(1 for k in cur if k in done)} of {len(cur)} players "
+              f"also ranked by their season so far")
 
     # Minor-league level, from whichever source carries one (HKB, for MLB).
     # Generic rather than MLB-specific: a source either supplies `level` or it
@@ -245,6 +300,9 @@ def run_sport(sport: str, args) -> int:
         r["level"] = levels.get(k, "")
         c = cur.get(k)
         r["current_rank"] = int(c["current_rank"]) if c else None
+        for col in PLAYED_COLS if has_played else ():
+            v = to_num(c.get(col)) if c else None
+            r[col] = int(v) if v is not None else None
         for key, table in extras.items():
             hit = table.get(k)
             r[key] = int(to_num(hit["rank"])) if hit else None
@@ -320,7 +378,8 @@ def run_sport(sport: str, args) -> int:
             + list(extras) + ["sources_matched"]
             # Appended, not inserted: the Sheet's existing columns keep their
             # positions, so anything keyed to them still lines up.
-            + (["level", "prospect_rank"] if have_prospect else []))
+            + (["level", "prospect_rank"] if have_prospect else [])
+            + (list(PLAYED_COLS) if has_played else []))
 
     out_path = OUTPUT_DIR / f"combined_rankings_{sport}.csv"
     write_csv(out_path, board, cols)

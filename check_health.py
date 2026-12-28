@@ -40,8 +40,8 @@ import argparse
 import subprocess
 import sys
 
-from common import OUTPUT_DIR, read_csv, to_num
-from rankings import load_config
+from common import OUTPUT_DIR, pick_seasonal_window, read_csv, to_num
+from rankings import PLAYED_COLS, load_config
 
 SPORTS = ("nba", "nfl", "mlb")
 
@@ -110,6 +110,12 @@ def check_staleness(sport: str, limit: int) -> list[str]:
             print(f"  {sport}: {r['source']} is {r.get('age_days')} days old -- "
                   f"waiting for the next post, reporting, not failing")
             continue
+        # Comes from Kyle's PC, which can be off for weeks. Current goes by
+        # FantasyPros alone meanwhile, and Master says it is old.
+        if r["source"] == "yahoo_stats":
+            print(f"  {sport}: yahoo_stats is {r.get('age_days')} days old -- "
+                  f"the daily sync has not run, reporting, not failing")
+            continue
         age = to_num(r.get("age_days"))
         if age is not None and age >= limit:
             problems.append(
@@ -159,6 +165,9 @@ def _retired_columns(sport: str) -> set[str]:
         return set()
     gone = {f"{name}_rank" for name, c in sources.items()
             if not c.get("enabled", True)}
+    # The lists behind Current are blank whenever it is FantasyPros alone: out
+    # of season, or while the sync from Kyle's PC is not running.
+    gone |= set(PLAYED_COLS)
     # A private list blanks the score, which would give its ranks away.
     return gone | ({"blended_score"} if any(c.get("private") for c in sources.values()) else set())
 

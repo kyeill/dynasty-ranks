@@ -28,8 +28,10 @@
           9,
           10
         ],
-        "url": "https://www.fantasypros.com/nba/rankings/overall-points-yahoo.php",
-        "note": "offseason / preseason"
+        "url": "https://www.fantasypros.com/nba/rankings/overall.php",
+        "fallback_url": "https://www.fantasypros.com/nba/rankings/overall-points-yahoo.php",
+        "min_rows": 150,
+        "note": "offseason / preseason, by categories as his league scores. That page was empty in August 2026, so the points one stands in until it fills"
       },
       {
         "months": [
@@ -40,8 +42,25 @@
           3,
           4
         ],
-        "url": "https://www.fantasypros.com/nba/rankings/ros-overall-points-yahoo.php",
-        "note": "in season, rest-of-season"
+        "url": "https://www.fantasypros.com/nba/rankings/ros-overall.php",
+        "fallback_url": "https://www.fantasypros.com/nba/rankings/ros-overall-points-yahoo.php",
+        "min_rows": 150,
+        "expect": {
+          "ranking_type_name": "ros",
+          "scoring": "ROTO"
+        },
+        "note": "in season, rest-of-season, by categories as his league scores",
+        "played": {
+          "tab": "NBA Stats",
+          "weights": {
+            "fp": 0.5,
+            "average": 0.25,
+            "overall": 0.25
+          },
+          "full_games": 15,
+          "max_age_days": 14,
+          "note": "his weights, 2026-12-28. The two Yahoo ranks count in proportion to a player's games up to full_games"
+        }
       }
     ]
   },
@@ -50,7 +69,8 @@
     "dynasty": 200,
     "keeper": 400,
     "authority": 400,
-    "current": 10
+    "current": 10,
+    "yahoo_stats": 200
   },
   "request_delay_seconds": 2,
   "value": {
