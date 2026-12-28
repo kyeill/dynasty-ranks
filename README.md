@@ -95,10 +95,12 @@ Bobby Witt Jr.,Tommy (1)
 ```
 
 The sheet is shared "anyone with the link can view", so each tab is fetchable
-as CSV with no credentials — which is what lets GitHub Actions read it. Paste
-each site's roster page in exactly as it comes; the shape is *detected* rather
-than configured, so the Fantrax export and the two Yahoo pastes all work
-through one path.
+as CSV with no credentials — which is what lets GitHub Actions read it. Since
+2026-12-28 the three roster tabs are filled every day from Yahoo (9am) and
+Fantrax (1pm) by the league app's sync, in the shape a paste has, so nobody has
+to paste; pasting still works. The tabs are written over each time, so a manual
+edit belongs in `Overrides`. The shape is *detected* rather than configured, so
+the Fantrax export and the two Yahoo pastes all work through one path.
 
 `player` is the naming authority's spelling, so it joins straight onto
 `combined_rankings_<sport>.csv`. `fantasy_team` is your own code from the
@@ -1042,7 +1044,8 @@ re-running it is safe. `importRankings` survives as an alias so older triggers
 keep working.
 
 **The repo file does not sync to the sheet.** Any change here has to be pasted
-in by hand, and `createDailyTrigger` re-run if the hours changed.
+in by hand, over the script's `Code` file only (its other file, `Fill`, belongs to
+the league app's sync: leave it), and `createDailyTrigger` re-run if the hours changed.
 
 ## The "current" rank switches with the season
 
