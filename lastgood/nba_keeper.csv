@@ -23,7 +23,7 @@ Caleb Wilson,CHI,PF,21
 Stephon Castle,SA,"PG,SG,SF",22
 Paolo Banchero,ORL,PF,24
 Karl-Anthony Towns,NY,"PF,C",25
-AJ Dybantsa,WAS,SF,26
+AJ Dybantsa,WAS,"SF,PF",26
 Brandon Miller,CHA,"SF,PF",27
 Donovan Mitchell,CLE,"PG,SG",28
 Jalen Brunson,NY,PG,29
@@ -95,7 +95,7 @@ Ayo Dosunmu,MIN,"PG,SG",97
 Day'Ron Sharpe,BKN,C,98
 Naz Reid,CHA,"PF,C",99
 Joel Embiid,PHI,C,100
-Morez Johnson Jr.,DAL,PF,101
+Morez Johnson Jr.,DAL,"PF,C",101
 Kawhi Leonard,TOR,"SG,SF,PF",102
 De'Aaron Fox,SA,PG,103
 Kevin Durant,HOU,"SG,SF,PF",104
@@ -114,7 +114,7 @@ Jonathan Kuminga,MIN,"SF,PF",117
 RJ Barrett,TOR,"SG,SF,PF",118
 Jarrett Allen,CLE,C,119
 Dejounte Murray,PHO,"PG,SG",120
-Isaiah Hartenstein,OKC,C,121
+Isaiah Hartenstein,OKC,"PF,C",121
 Christian Braun,DEN,"SG,SF,PF",122
 Toumani Camara,POR,"SF,PF",124
 Ryan Rollins,MIL,"PG,SG",125
