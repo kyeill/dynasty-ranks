@@ -690,17 +690,24 @@ from the scoring inputs.
 
 His call, 2026-12-28: it carries 67% and HarryKnowsBall 33%, like the heavier and
 lighter source of the other sports. It is a monthly Patreon post, a paragraph on
-each player rather than a table, and Claude cannot open Patreon, so he pastes the
-whole post into a chat. A top 150 for now; he will say when the full list is out.
+each player rather than a table, and Claude cannot open Patreon, so he hands it
+over. Pasting 150 paragraphs is a chore he does not want every month: saving the
+page in Chrome (Ctrl+S) and saying so is enough, `.html` and `.mhtml` both read. A
+top 150 for now; he will say when the full list is out.
 
 ```bash
 python import_list.py post.txt --date 2026-12-27            # look
 python import_list.py post.txt --date 2026-12-27 --write    # save imports/mlb/ibw.csv
 ```
 
-It keeps ranks and names only, and prints every rank it could not settle. Save the
-pasted post outside the repo. A new list, longer or not, replaces the same file.
+It keeps ranks and names only, and prints every rank it could not settle. The first
+real post (2026-12-28) gave 150 of 150; its "Shadow" lines (Ohtani as hitter or
+pitcher alone) have no plain number and are skipped. Keep the post itself outside
+the repo. A new list, longer or not, replaces the same file.
 
+- **The first list waits in `imports/mlb/ibw-waiting.csv`** (ignored by git) until the
+  repo is private. Then rename it to `ibw.csv` and commit it. Do not rename it
+  sooner: a local run would write its ranks into `output/`, which is public.
 - **No file, no source.** The board is then HarryKnowsBall alone, exactly as before.
 - **`stale_days: 45`** marks it stale in Source Status and on Master. It never fails
   the build (`check_health.py`): only a new post can fix it.

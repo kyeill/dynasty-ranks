@@ -24,7 +24,10 @@ import argparse
 import re
 import sys
 from datetime import date, datetime
+from email import message_from_bytes
 from pathlib import Path
+
+from bs4 import BeautifulSoup
 
 from common import (HERE, LASTGOOD_DIR, build_resolver, load_aliases,
                     normalize_name, prepare_authority, read_csv, write_csv)
@@ -32,13 +35,18 @@ from common import (HERE, LASTGOOD_DIR, build_resolver, load_aliases,
 # "12.", "12)", "#12", "12 -", "12:", "**12.** ", "No. 12"
 _RANK = re.compile(r"^[\s*_#>\-\u2022]*(?:no\.?\s*)?(\d{1,4})\s*[.):\-\u2013\u2014|\]]*[\s*_]*(.*)$", re.I)
 _BREAK = re.compile(r"\s*[,(\[|:;/\u2013\u2014]\s*|\s+-+\s+|\t+|\s{2,}|[.!?]\s")
+_LINK = re.compile(r"\[([^\]]+)\]\([^)\s]*\)")          # a pasted link: [name](address)
 _TEAM = re.compile(r"\b[A-Z]{2,3}\b")
 _POS = {"C", "1B", "2B", "3B", "SS", "OF", "LF", "CF", "RF", "SP", "RP", "UT", "DH"}
+# What the post calls them -> what the player pool does.
+_SAME = {"RHP": "SP", "LHP": "SP", "CLOSER": "RP", "KCR": "KC", "TBR": "TB", "SDP": "SD",
+         "SFG": "SF", "SAC": "ATH", "CWS": "CHW", "WAS": "WSH", "AZ": "ARI"}
 
 
 def _hints(text: str) -> tuple[str, str]:
     """Club and position codes near a name, to tell two of one name apart."""
-    words = re.findall(r"\b[A-Z0-9]{1,3}\b", text[:60])
+    words = re.findall(r"\b(?:[A-Z0-9]{1,3}|Closer)\b", text[:60])
+    words = [_SAME.get(w.upper(), w) for w in words]
     pos = [w for w in words if w in _POS]
     pos += ["OF"] if {"LF", "CF", "RF"} & set(pos) else []
     team = [w for w in words if _TEAM.fullmatch(w) and w not in _POS]
@@ -95,7 +103,7 @@ def build_finder(sport: str):
 
 def parse(text: str, find) -> tuple[dict, dict, list]:
     """{rank: player}, {rank: other players claiming it}, [lines with no player]."""
-    lines = [ln.replace("\xa0", " ").strip() for ln in text.splitlines()]
+    lines = [_LINK.sub(r"\1", ln.replace("\xa0", " ")).strip() for ln in text.splitlines()]
     lines = [ln for ln in lines if ln]
     got, clash, unknown = {}, {}, []
     for i, line in enumerate(lines):
@@ -114,10 +122,26 @@ def parse(text: str, find) -> tuple[dict, dict, list]:
     return got, clash, unknown
 
 
+def read_post(path: Path) -> str:
+    """The post's text, from a pasted .txt or a page saved in the browser (Ctrl+S)."""
+    text = path.read_text(encoding="utf-8-sig", errors="replace")
+    if path.suffix.lower() not in (".html", ".htm", ".mhtml"):
+        return text
+    if path.suffix.lower() == ".mhtml":
+        msg = message_from_bytes(path.read_bytes())
+        text = next(p.get_payload(decode=True).decode("utf-8", "replace")
+                    for p in msg.walk() if p.get_content_type() == "text/html")
+    soup = BeautifulSoup(text, "lxml")
+    blocks = ["p", "li", "div", "h1", "h2", "h3", "h4", "h5", "h6"]
+    for br in soup.find_all("br"):
+        br.replace_with("\n")
+    return "\n".join(b.get_text() for b in soup.find_all(blocks) if not b.find(blocks))
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("post", help="text file holding the whole pasted post")
+    ap.add_argument("post", help="the whole post: a .txt, or the page saved as .html / .mhtml")
     ap.add_argument("--sport", default="mlb")
     ap.add_argument("--source", default="ibw")
     ap.add_argument("--date", default=date.today().isoformat(),
@@ -127,8 +151,7 @@ def main() -> int:
     args = ap.parse_args()
     posted = datetime.strptime(args.date, "%Y-%m-%d").date().isoformat()
 
-    got, clash, unknown = parse(Path(args.post).read_text(encoding="utf-8-sig"),
-                                build_finder(args.sport))
+    got, clash, unknown = parse(read_post(Path(args.post)), build_finder(args.sport))
     if not got:
         print("!! no ranked players found")
         return 1
