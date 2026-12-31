@@ -97,7 +97,7 @@ Bobby Witt Jr.,Tommy (1)
 The sheet is shared "anyone with the link can view", so each tab is fetchable
 as CSV with no credentials — which is what lets GitHub Actions read it. Since
 2026-12-28 the three roster tabs are filled every day from Yahoo (9am) and
-Fantrax (1pm) by the league app's sync, in the shape a paste has, so nobody has
+Fantrax (12:15pm) by the league app's sync, in the shape a paste has, so nobody has
 to paste; pasting still works. The tabs are written over each time, so a manual
 edit belongs in `Overrides`. The shape is *detected* rather than configured, so
 the Fantrax export and the two Yahoo pastes all work through one path.
